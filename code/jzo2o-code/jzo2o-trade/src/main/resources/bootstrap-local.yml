@@ -1,0 +1,58 @@
+# Local deployment of the supplied trading service; merchant channels live in pay_channel.
+spring:
+  cloud:
+    nacos:
+      config:
+        enabled: false
+      discovery:
+        enabled: false
+  datasource:
+    url: jdbc:mysql://${INFRA_HOST:192.168.101.68}:3306/jzo2o-trade?useSSL=false&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${TRADE_DB_USER}
+    password: ${TRADE_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
+  redis:
+    host: ${COURSE_REDIS_HOST:${INFRA_HOST}}
+    port: ${COURSE_REDIS_PORT:6379}
+    password: ${COURSE_REDIS_PASSWORD}
+    database: 0
+  rabbitmq:
+    host: ${INFRA_HOST}
+    port: 5672
+    username: ${FULFILLMENT_MQ_USER}
+    password: ${FULFILLMENT_MQ_PASSWORD}
+    virtual-host: /yunlan-fulfillment
+server:
+  address: ${TRADE_BIND:127.0.0.1}
+  undertow:
+    accesslog:
+      enabled: false
+xxl-job:
+  enable: false
+rabbit-mq:
+  enable: true
+  persistence:
+    enable: false
+trade:
+  internal-key: ${TRADE_INTERNAL_KEY}
+  payments-enabled: ${TRADE_PAYMENTS_ENABLED:false}
+  sandbox-only: ${TRADE_SANDBOX_ONLY:false}
+  callbacks-enabled: ${TRADE_CALLBACKS_ENABLED:false}
+jzo2o:
+  job:
+    trading:
+      count: 10
+    refund:
+      count: 10
+  qrcode:
+    margin: 2
+    fore-color: '#000000'
+    back-color: '#ffffff'
+    error-correction-level: M
+    width: 300
+    height: 300
+logging:
+  level:
+    com.jzo2o: info

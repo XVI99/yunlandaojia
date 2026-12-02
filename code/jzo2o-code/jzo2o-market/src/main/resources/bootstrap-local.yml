@@ -1,0 +1,64 @@
+# Local verification uses the real course database, without inheriting unrelated Nacos jobs.
+spring:
+  cloud:
+    nacos:
+      config:
+        enabled: false
+      discovery:
+        enabled: false
+  datasource:
+    url: jdbc:mysql://${INFRA_HOST}:3306/jzo2o-market?useSSL=false&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MARKET_DB_USER}
+    password: ${MARKET_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
+  redis:
+    host: ${INFRA_HOST}
+    port: ${REDIS_PORT:6380}
+    password: ${REDIS_PASSWORD}
+    database: 8
+server:
+  address: 127.0.0.1
+  undertow:
+    accesslog:
+      enabled: false
+xxl-job:
+  enable: true
+  admin:
+    address: ${MARKET_JOB_ADMIN}
+  access-token: ${MARKET_JOB_TOKEN}
+  executor:
+    app-name: jzo2o-market-local
+    ip: ${MARKET_JOB_IP}
+    port: 11511
+    log-path: .runtime/market-job-logs
+    log-retention-days: 7
+logging:
+  level:
+    com.jzo2o: info
+seata:
+  enabled: ${COUPON_SEATA_ENABLED:false}
+  application-id: jzo2o-market
+  tx-service-group: yunlan-coupon
+  enable-auto-data-source-proxy: true
+  data-source-proxy-mode: AT
+  registry:
+    type: file
+  config:
+    type: file
+  service:
+    vgroup-mapping:
+      yunlan-coupon: default
+    grouplist:
+      default: ${SEATA_SERVER:192.168.101.68:8091}
+
+feign:
+  client:
+    config:
+      jzo2o-customer:
+        connectTimeout: 2000
+        readTimeout: 3000
+
+customer:
+  service-url: http://127.0.0.1:11502

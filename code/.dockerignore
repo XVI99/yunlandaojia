@@ -1,0 +1,12 @@
+**
+!agent/
+!agent/**
+!ops/
+!ops/containers/
+!ops/containers/**
+!jzo2o-code/
+!jzo2o-code/jzo2o-fulfillment/
+!jzo2o-code/jzo2o-fulfillment/target/
+!jzo2o-code/jzo2o-fulfillment/target/jzo2o-fulfillment.jar
+**/__pycache__/
+**/*.pyc

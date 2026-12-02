@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>云岚到家 · AI 故障诊断</title>
+<style>
+:root{--color-main:#f74346;--color-bg:#f7f7f7;--color-border:#e7e7e7;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#333;background:var(--color-bg)}
+*{box-sizing:border-box}body{margin:0}
+header{padding:24px;background:#fff;border-bottom:1px solid var(--color-border)}
+h1{font-size:20px;font-weight:600;line-height:28px;margin:0 0 8px}header p{color:#888;font-size:14px;margin:0}
+main{margin:0 auto;padding:24px;max-width:1600px}
+.layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;align-items:start}
+.card{background:#fff;border:1px solid var(--color-border);border-radius:4px;padding:24px;margin-bottom:24px;box-shadow:none}
+h2{font-size:16px;font-weight:600;color:#333;margin:0 0 20px}
+label{display:block;font-size:14px;font-weight:400;color:#666;margin:16px 0 8px}
+input,select{width:100%;height:40px;padding:8px 12px;border:1px solid #dcdcdc;border-radius:3px;font:inherit;color:#333;background:#fff;outline:none}
+input::placeholder{color:#aaa}input:focus,select:focus{border-color:var(--color-main);box-shadow:0 0 0 2px #f7434614}
+button{font:inherit;font-weight:400;border:1px solid var(--color-main);background:var(--color-main);color:#fff;border-radius:3px;padding:8px 18px;min-height:36px;cursor:pointer;margin-top:18px;transition:background .15s}
+button:hover:not(:disabled){background:#e9363a;border-color:#e9363a}
+button.secondary{background:#fff;color:#555;border-color:#dcdcdc}
+button.secondary:hover:not(:disabled){color:var(--color-main);border-color:var(--color-main);background:#fff8f8}
+button.danger{background:#fff;color:var(--color-main);border-color:var(--color-main)}button.danger:hover:not(:disabled){color:var(--color-main);background:#fff1f1}
+button:disabled{background:#f5f5f5;border-color:#ddd;color:#aaa;cursor:not-allowed;opacity:1}
+.muted{font-size:12px;color:#999}
+.steps{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 24px;padding-bottom:20px;border-bottom:1px solid #eee}
+.step{padding:6px 12px;border-radius:3px;background:#f5f5f5;color:#888;font-size:13px}.step.done{background:#fff1f1;color:#e0363a}.step.wait{background:#fff1f1;color:#d3373b;border:1px solid #ffd1d2}
+#availability{padding:12px 16px;margin-bottom:24px;background:#fff8f8;border:1px solid #ffd9da;border-radius:4px;color:#a83a3e}
+#error{display:none;color:#be3035;background:#fff1f1;border:1px solid #ffd1d2;padding:12px 16px;border-radius:4px;margin-bottom:24px;white-space:pre-wrap}
+#rootCause{font-size:22px;color:#333;font-weight:600}.meta{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0;padding:16px;background:#fafafa;border-radius:3px}.value{font-weight:500;color:#333}
+pre{background:#f7f7f7;border:1px solid #eee;padding:16px;border-radius:3px;overflow:auto;max-height:360px;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+details{margin-top:18px}summary{cursor:pointer;color:#666}summary:hover{color:var(--color-main)}#empty{padding:72px 16px;text-align:center;color:#999}
+#approval{display:none;padding:16px;background:#fff8f8;border:1px solid #ffd9da;border-radius:4px}.actions{display:flex;gap:12px;align-items:center}.actions button{margin-top:8px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.meta{grid-template-columns:1fr}main,header{padding:16px}.card{padding:20px}}
+</style>
+<header><h1>AI 故障诊断</h1><p>核查课程订单、状态机和服务记录，定位异常并保存诊断结果。</p></header>
+<main><div id="availability" role="status">正在检查业务诊断通道…</div><div id="error" role="alert"></div><div class="layout">
+<aside><section class="card"><h2>发起诊断</h2><label for="credential">访问密钥</label><input id="credential" type="password" autocomplete="off" placeholder="只读或操作员密钥"><p class="muted">密钥仅在当前页面使用，不保存到浏览器。</p><label for="order">订单编号</label><input id="order" placeholder="输入课程订单的数字编号"><label for="mode">诊断方式</label><select id="mode"><option value="rules">规则基线</option><option value="model">模型诊断（需推理服务）</option></select><button id="create" disabled>开始核查</button></section>
+<section class="card"><h2>继续已有任务</h2><input id="incident" aria-label="诊断任务编号" placeholder="输入诊断任务编号"><button class="secondary" id="load">读取任务</button><button class="secondary" id="resume">继续未完成步骤</button><p class="muted">任务在服务重启后保留。当前课程订单支持只读诊断，不执行恢复写操作。</p></section></aside>
+<section class="card"><h2>诊断与恢复记录</h2><div class="steps"><span class="step" id="s-evidence">收集证据</span><span class="step" id="s-diagnosis">核对根因</span><span class="step" id="s-approval">操作审批</span><span class="step" id="s-verification">结果验证</span></div><div id="empty">输入订单编号开始核查，或读取一个已有任务。</div><div id="result" hidden><div class="muted">根因判断</div><div id="rootCause"></div><p id="explanation"></p><div class="meta"><div><div class="muted">建议操作</div><div class="value" id="action"></div></div><div><div class="muted">当前订单状态</div><div class="value" id="orderStatus"></div></div></div><div id="approval"><strong>等待操作员确认</strong><p class="muted">确认故障已经解除后再执行恢复；系统会重新检查业务状态。模型结论与执行结果分别保留。</p><div class="actions"><button id="approve">批准恢复</button><button id="decline" class="danger">拒绝执行</button></div></div><p id="verified"></p><button class="secondary" id="verify">重新核查恢复结果</button><details><summary>查看业务证据</summary><pre id="evidence"></pre></details><details><summary>查看完整任务记录</summary><pre id="raw"></pre></details></div></section>
+</div><p class="muted">诊断建议需结合业务证据复核，恢复操作须经审批并验证结果。</p></main>
+<script>
+const el=id=>document.getElementById(id);let current=null;
+const taskStatus = document.createElement('p');
+taskStatus.className = 'muted';
+taskStatus.setAttribute('role', 'status');
+el('rootCause').insertAdjacentElement('afterend', taskStatus);
+const names={PUBLISH_FAILURE:'事件发送异常',CONSUMER_FAILURE:'消费环节待核查',STATE_NOT_ADVANCED:'订单状态未推进',HEALTHY:'当前业务记录一致',UNDETERMINED:'证据不足，待复核',REPLAY:'重新投递事件',RECONCILE:'核对并推进订单状态',NONE:'无需写操作'};
+const apiBase=location.pathname.startsWith('/diagnosis')?'/diagnosis':'';
+window.addEventListener('message',event=>{if(event.source===window.parent&&event.origin===location.origin&&event.data?.type==='yunlan.session'&&typeof event.data.token==='string')el('credential').value=event.data.token;});
+async function request(path,method='GET',body){const token=el('credential').value.trim();if(!token)throw Error('请先填写访问密钥');const response=await fetch(apiBase+path,{method,headers:{Authorization:token.includes('.')?token:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const data=await response.json();if(!response.ok){const detail=data.detail||data.error;if(detail&&typeof detail==='object'&&detail.incident_id)el('incident').value=detail.incident_id;throw Error(typeof detail==='string'?detail:detail?.message||'请求未完成（'+response.status+'）');}return data;}
+function render(data) {
+  current = data.incident_id;
+  el('incident').value = current;
+  const state = data.state;
+  const diagnosis = state.diagnosis || {};
+  const verification = state.verification || {};
+  const taskNames = {
+    INCOMPLETE: '任务未完成，可继续执行',
+    WAITING_APPROVAL: '任务等待操作员审批',
+    COMPLETED: '本轮诊断已结束'
+  };
+  taskStatus.textContent = taskNames[data.task_status] || '诊断任务记录';
+  if (data.requires_review) taskStatus.textContent += '，结果需要人工复核。';
+  el('result').hidden = false;
+  el('empty').hidden = true;
+  el('rootCause').textContent = names[diagnosis.root_cause] || diagnosis.root_cause || '处理中';
+  el('explanation').textContent = diagnosis.explanation || '';
+  el('action').textContent = names[state.proposed_action] || state.proposed_action || '待分析';
+  const orderStatus = verification.order_status || state.observations?.order?.status;
+  const orderNames = {
+    NO_PAY: '待支付', DISPATCHING: '派单中', NO_SERVE: '待服务',
+    SERVING: '服务中', FINISHED: '已完成', CANCELED: '已取消', CLOSED: '已关闭'
+  };
+  el('orderStatus').textContent = orderNames[orderStatus] || orderStatus || '待查询';
+  el('evidence').textContent = JSON.stringify(state.observations, null, 2);
+  el('raw').textContent = JSON.stringify(data, null, 2);
+  el('approval').style.display = data.awaiting_approval ? 'block' : 'none';
+  if (verification.consistent === true) {
+    el('verified').textContent = '已重新读取课程订单，当前业务记录一致；本次未执行恢复操作。';
+  } else if (verification.consistent === false) {
+    el('verified').textContent = '复核需要人工处理：' + (verification.explanation || '当前业务记录存在异常，请查看业务证据。');
+  } else if (verification.recovered) {
+    el('verified').textContent = '已核对：订单状态与履约记录一致。';
+  } else {
+    el('verified').textContent = verification.order_status ? '当前尚未确认恢复，请查看业务证据。' : '';
+  }
+  const canResume = data.resumable ?? (data.next.length > 0 && !data.awaiting_approval);
+  el('resume').disabled = !canResume;
+  el('verify').disabled = data.awaiting_approval || data.next.length > 0;
+  el('s-evidence').className = 'step ' + (state.observations ? 'done' : '');
+  el('s-diagnosis').className = 'step ' + (state.diagnosis ? 'done' : '');
+  el('s-approval').hidden = state.observations?.schema === 'course-v1';
+  el('s-approval').className = 'step ' + (data.awaiting_approval ? 'wait' : state.approved !== undefined ? 'done' : '');
+  el('s-verification').className = 'step ' + (verification.order_status ? 'done' : '');
+}
+
+async function run(button, task) {
+  el('error').style.display = 'none';
+  button.disabled = true;
+  if (button.id === 'create') {
+    current = null;
+    el('result').hidden = true;
+    el('empty').hidden = false;
+    el('resume').disabled = false;
+    el('verify').disabled = true;
+  }
+  try {
+    const result = await task();
+    button.disabled = false;
+    render(result);
+  } catch (error) {
+    button.disabled = false;
+    el('error').textContent = error.message;
+    el('error').style.display = 'block';
+  }
+}
+
+el('incident').addEventListener('input', () => { el('resume').disabled = false; });
+el('create').onclick=()=>run(el('create'),()=>request('/incidents','POST',{order_id:el('order').value.trim(),mode:el('mode').value}));el('load').onclick=()=>run(el('load'),()=>request('/incidents/'+el('incident').value.trim()));el('approve').onclick=()=>run(el('approve'),()=>request('/incidents/'+current+'/approval','POST',{approved:true}));el('decline').onclick=()=>run(el('decline'),()=>request('/incidents/'+current+'/approval','POST',{approved:false}));el('verify').onclick=()=>run(el('verify'),()=>request('/incidents/'+current+'/verify','POST'));
+async function checkAvailability(){
+  try {
+    const response=await fetch(apiBase+'/availability',{cache:'no-store'});
+    if(!response.ok)throw Error('unavailable');
+    const status=await response.json();
+    el('availability').textContent=status.business_evidence_available
+      ?'课程订单诊断已接通：请输入当前订单列表中的数字编号。当前仅执行只读核查，历史订单及自动恢复暂不支持。'
+      :'课程订单服务暂不可用，请稍后重试；已有诊断任务仍可读取。';
+    el('create').disabled=!status.business_evidence_available;
+  }catch(error){el('availability').textContent='暂时无法检查业务诊断通道，请刷新页面重试。';el('create').disabled=true;}
+}
+checkAvailability();
+el('resume').onclick=()=>run(el('resume'),()=>request('/incidents/'+el('incident').value.trim()+'/resume','POST'));
+</script></html>

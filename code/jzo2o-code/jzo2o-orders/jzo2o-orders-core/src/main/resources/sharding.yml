@@ -1,0 +1,54 @@
+databaseName: fulfillment
+rules:
+  - !SHARDING
+    tables:
+      f_orders:
+        actualDataNodes: ds0.f_orders_$->{0..2}
+        tableStrategy:
+          standard:
+            shardingColumn: user_id
+            shardingAlgorithmName: order-user
+    shardingAlgorithms:
+      order-user:
+        type: INLINE
+        props:
+          algorithm-expression: f_orders_$->{user_id % 3}
+  - !SINGLE
+    tables:
+      - ds0.f_market_activity
+      - ds0.f_market_coupon
+      - ds0.f_market_write_off
+      - ds0.f_market_use_back
+      - ds0.f_market_reservation
+      - ds0.f_outbox
+      - ds0.f_consumed
+      - ds0.f_fulfillment
+      - ds0.f_faults
+      - ds0.f_audit
+      - ds0.f_coupon_activity
+      - ds0.f_coupon_claim
+      - ds0.f_archives
+      - ds0.f_order_requests
+      - ds0.f_migrations
+      - ds0.f_coupon_faults
+      - ds0.f_order_details
+      - ds0.f_activity_details
+      - ds0.f_coupon_usage
+      - ds0.f_payments
+      - ds0.f_trade_bindings
+      - ds0.f_refunds
+      - ds0.f_refund_tasks
+      - ds0.f_provider_profiles
+      - ds0.f_dispatch_offers
+      - ds0.f_dispatch_rounds
+      - ds0.f_test_failures
+      - ds0.f_address_book
+      - ds0.f_agency_staff
+      - ds0.f_activity_rules
+      - ds0.f_coupon_validity
+      - ds0.f_search_sync
+      - ds0.f_order_visibility
+      - ds0.f_cancellations
+    defaultDataSource: ds0
+props:
+  sql-show: false

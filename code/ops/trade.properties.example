@@ -1,0 +1,7 @@
+# Supplied trading service: configure your own merchant in pay_channel first.
+# Local service settings go in .runtime/trade-local.properties (private).
+TRADE_PAYMENTS_ENABLED=false
+TRADE_SANDBOX_ONLY=false
+TRADE_CALLBACKS_ENABLED=false
+# Fulfillment uses the enterprise_id from your own enabled pay_channel row.
+# Set TRADE_ENTERPRISE_ID privately in runtime.json, then run prepare-trade.py.

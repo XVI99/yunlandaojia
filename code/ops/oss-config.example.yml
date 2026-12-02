@@ -1,0 +1,13 @@
+# Configure jzo2o-publics.yaml in Nacos using your own OSS credentials.
+# This file contains placeholders only and is not loaded automatically.
+ali:
+  oss:
+    enable: true
+    endpoint: YOUR_OSS_ENDPOINT
+    accessKeyId: YOUR_ACCESS_KEY_ID
+    accessKeySecret: YOUR_ACCESS_KEY_SECRET
+    bucketName: YOUR_BUCKET
+    # Local private-image preview; use a reachable HTTPS address outside local H5 testing.
+    previewBaseUrl: http://127.0.0.1:11503/publics/storage/preview
+    previewTtlSeconds: 900
+    regionalTransport: false

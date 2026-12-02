@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jzo2o.market.mapper.CouponMapper">
+    <select id="countByActivityIdList" resultType="com.jzo2o.market.model.dto.response.CountResDTO">
+        SELECT activity_id, COUNT(*) AS num FROM coupon
+        WHERE is_deleted=0 AND activity_id IN
+        <foreach collection="activityIdList" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        GROUP BY activity_id
+    </select>
+</mapper>

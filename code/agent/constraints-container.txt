@@ -1,0 +1,8 @@
+# Direct runtime versions from the verified Windows environment. Not a transitive lock file.
+fastapi==0.162.0
+uvicorn==0.54.0
+langgraph==1.2.18
+langgraph-checkpoint-sqlite==3.1.2
+mcp==1.30.0
+httpx==0.28.1
+pydantic==2.14.1

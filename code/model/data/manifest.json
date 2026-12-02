@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-10-28T03:39:43.717485+00:00",
+  "splits": {
+    "train": {
+      "count": 48,
+      "classes": {
+        "HEALTHY": 12,
+        "PUBLISH_FAILURE": 12,
+        "CONSUMER_FAILURE": 12,
+        "STATE_NOT_ADVANCED": 12
+      },
+      "service_ids": [
+        "1693815623867506689"
+      ]
+    },
+    "validation": {
+      "count": 12,
+      "classes": {
+        "PUBLISH_FAILURE": 3,
+        "CONSUMER_FAILURE": 3,
+        "HEALTHY": 3,
+        "STATE_NOT_ADVANCED": 3
+      },
+      "service_ids": [
+        "1715263395009191938"
+      ]
+    },
+    "test": {
+      "count": 20,
+      "classes": {
+        "HEALTHY": 5,
+        "PUBLISH_FAILURE": 5,
+        "STATE_NOT_ADVANCED": 5,
+        "CONSUMER_FAILURE": 5
+      },
+      "service_ids": [
+        "1693543106233835521"
+      ]
+    }
+  },
+  "limitations": "Small controlled dataset, four classes, few fault templates. Service context and trace IDs are held out. This is an in-domain laboratory evaluation, not evidence of generalization to unseen fault mechanisms."
+}

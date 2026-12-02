@@ -1,0 +1,14 @@
+**/target/
+**/node_modules/
+.venv*/
+.runtime/
+.env
+*.log
+**/__pycache__/
+**/.pytest_cache/
+models/
+model-output/
+.playwright-cli/
+output/playwright/
+**/dist/
+**/unpackage/

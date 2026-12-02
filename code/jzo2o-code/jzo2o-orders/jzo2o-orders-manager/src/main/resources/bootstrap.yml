@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: jzo2o-orders-manager
+  profiles:
+    active: local

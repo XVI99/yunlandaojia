@@ -1,0 +1,168 @@
+name: yunlan-reliability
+services:
+  trade:
+    build:
+      context: .
+      dockerfile: ops/containers/trade.Dockerfile
+    environment:
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      SERVER_ADDRESS: 0.0.0.0
+      TRADE_BIND: 0.0.0.0
+      SPRING_PROFILES_ACTIVE: local
+      INFRA_HOST: ${INFRA_HOST:-192.168.101.68}
+      TRADE_DB_USER: ${TRADE_DB_USER:-yunlan_trade}
+      COURSE_REDIS_HOST: ${INFRA_HOST:-192.168.101.68}
+      COURSE_REDIS_PORT: ${COURSE_REDIS_PORT:-6379}
+      FULFILLMENT_MQ_USER: ${FULFILLMENT_MQ_USER:-yunlan}
+      TRADE_PAYMENTS_ENABLED: ${TRADE_PAYMENTS_ENABLED:-false}
+      NACOS_ADDR: ${INFRA_HOST:-192.168.101.68}:8848
+      NACOS_NAMESPACE: local
+      NACOS_USERNAME: unused
+      NACOS_PASSWORD: unused
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m
+    secrets: [TRADE_DB_PASSWORD, TRADE_INTERNAL_KEY, COURSE_REDIS_PASSWORD, FULFILLMENT_MQ_PASSWORD]
+    healthcheck:
+      test: [CMD-SHELL, 'curl -fsS http://127.0.0.1:11505/trade/doc.html >/dev/null']
+      interval: 10s
+      timeout: 4s
+      retries: 6
+    mem_limit: 512m
+    restart: unless-stopped
+
+  fulfillment:
+    build:
+      context: .
+      dockerfile: ops/containers/fulfillment.Dockerfile
+    environment:
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      INFRA_HOST: ${INFRA_HOST:-192.168.101.68}
+      FULFILLMENT_BIND: 0.0.0.0
+      FULFILLMENT_DB_USER: ${FULFILLMENT_DB_USER:-yunlan}
+      FULFILLMENT_MQ_USER: ${FULFILLMENT_MQ_USER:-yunlan}
+      REDIS_PORT: ${REDIS_PORT:-6380}
+      ORDER_SHARDING: "true"
+      FAULTS_ENABLED: "false"
+      TRADE_URL: http://trade:11505
+      TRADE_ENTERPRISE_ID: ${TRADE_ENTERPRISE_ID:-0}
+      TIDB_JDBC_URL: ${TIDB_JDBC_URL:-}
+      TIDB_USER: ${TIDB_USER:-}
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx768m
+    secrets: [FULFILLMENT_DB_PASSWORD, REDIS_PASSWORD, FULFILLMENT_MQ_PASSWORD, FULFILLMENT_CLIENT_KEY, FULFILLMENT_ADMIN_KEY, FULFILLMENT_DIAGNOSTIC_KEY, COURSE_CUSTOMER_JWT_KEY, COURSE_OPERATION_JWT_KEY, TIDB_PASSWORD, TRADE_INTERNAL_KEY]
+    depends_on:
+      trade:
+        condition: service_healthy
+    ports: ["127.0.0.1:${COMPOSE_FULFILLMENT_PORT:-12520}:11520"]
+    healthcheck:
+      test: [CMD-SHELL, 'curl -fsS http://127.0.0.1:11520/actuator/health >/dev/null']
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 60s
+    mem_limit: 1280m
+    restart: unless-stopped
+
+  orders:
+    build:
+      context: .
+      dockerfile: ops/containers/orders.Dockerfile
+    environment:
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      INFRA_HOST: ${INFRA_HOST:-192.168.101.68}
+      FULFILLMENT_BIND: 0.0.0.0
+      FULFILLMENT_DB_USER: ${FULFILLMENT_DB_USER:-yunlan}
+      FULFILLMENT_MQ_USER: ${FULFILLMENT_MQ_USER:-yunlan}
+      REDIS_PORT: ${REDIS_PORT:-6380}
+      ORDER_SHARDING: "true"
+      FAULTS_ENABLED: "false"
+      TRADE_URL: http://trade:11505
+      TRADE_ENTERPRISE_ID: ${TRADE_ENTERPRISE_ID:-0}
+      TIDB_JDBC_URL: ${TIDB_JDBC_URL:-}
+      TIDB_USER: ${TIDB_USER:-}
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx512m -XX:ActiveProcessorCount=2
+    secrets: [FULFILLMENT_DB_PASSWORD, REDIS_PASSWORD, FULFILLMENT_MQ_PASSWORD, FULFILLMENT_CLIENT_KEY, FULFILLMENT_ADMIN_KEY, FULFILLMENT_DIAGNOSTIC_KEY, COURSE_CUSTOMER_JWT_KEY, COURSE_OPERATION_JWT_KEY, TIDB_PASSWORD, TRADE_INTERNAL_KEY]
+    depends_on:
+      trade:
+        condition: service_healthy
+    ports: ["127.0.0.1:${COMPOSE_ORDERS_PORT:-12504}:11504"]
+    healthcheck:
+      test: [CMD-SHELL, 'curl -fsS http://127.0.0.1:11504/actuator/health >/dev/null']
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 60s
+    mem_limit: 1024m
+    restart: unless-stopped
+
+  agent:
+    build:
+      context: .
+      dockerfile: ops/containers/agent.Dockerfile
+    environment:
+      YUNLAN_CONFIG_FILE: ""
+      YUNLAN_RUNTIME_DIR: /app/.runtime
+      FULFILLMENT_URL: http://fulfillment:11520
+      INFRA_HOST: ${INFRA_HOST:-192.168.101.68}
+      FULFILLMENT_MQ_USER: ${FULFILLMENT_MQ_USER:-yunlan}
+      MODEL_BASE_URL: ${COMPOSE_MODEL_BASE_URL:-http://host.docker.internal:11524/v1}
+      MODEL_NAME: yunlan-diagnostic
+      MODEL_TIMEOUT_SECONDS: "30"
+      MCP_COLLECTION_TIMEOUT_SECONDS: "40"
+      FULFILLMENT_ADMIN_KEY_FILE: /run/secrets/FULFILLMENT_ADMIN_KEY
+      FULFILLMENT_DIAGNOSTIC_KEY_FILE: /run/secrets/FULFILLMENT_DIAGNOSTIC_KEY
+      FULFILLMENT_MQ_PASSWORD_FILE: /run/secrets/FULFILLMENT_MQ_PASSWORD
+      AI_READER_KEY_FILE: /run/secrets/AI_READER_KEY
+      AI_OPERATOR_KEY_FILE: /run/secrets/AI_OPERATOR_KEY
+      COURSE_OPERATION_JWT_KEY_FILE: /run/secrets/COURSE_OPERATION_JWT_KEY
+      OTEL_SERVICE_NAME: yunlan-diagnosis
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://${INFRA_HOST:-192.168.101.68}:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+    secrets: [FULFILLMENT_ADMIN_KEY, FULFILLMENT_DIAGNOSTIC_KEY, FULFILLMENT_MQ_PASSWORD, AI_READER_KEY, AI_OPERATOR_KEY, COURSE_OPERATION_JWT_KEY]
+    volumes: [diagnostic-state:/app/.runtime]
+    ports: ["127.0.0.1:${COMPOSE_AGENT_PORT:-12521}:11521"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      fulfillment:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:11521/health', timeout=3)"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+    mem_limit: 768m
+    restart: unless-stopped
+
+volumes:
+  diagnostic-state:
+
+# These are local files, never copied into images or embedded in Compose output.
+secrets:
+  COURSE_REDIS_PASSWORD:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/COURSE_REDIS_PASSWORD
+  TRADE_DB_PASSWORD:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/TRADE_DB_PASSWORD
+  TRADE_INTERNAL_KEY:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/TRADE_INTERNAL_KEY
+  FULFILLMENT_DB_PASSWORD:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/FULFILLMENT_DB_PASSWORD
+  REDIS_PASSWORD:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/REDIS_PASSWORD
+  FULFILLMENT_MQ_PASSWORD:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/FULFILLMENT_MQ_PASSWORD
+  FULFILLMENT_CLIENT_KEY:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/FULFILLMENT_CLIENT_KEY
+  FULFILLMENT_ADMIN_KEY:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/FULFILLMENT_ADMIN_KEY
+  FULFILLMENT_DIAGNOSTIC_KEY:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/FULFILLMENT_DIAGNOSTIC_KEY
+  AI_READER_KEY:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/AI_READER_KEY
+  AI_OPERATOR_KEY:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/AI_OPERATOR_KEY
+  COURSE_CUSTOMER_JWT_KEY:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/COURSE_CUSTOMER_JWT_KEY
+  COURSE_OPERATION_JWT_KEY:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/COURSE_OPERATION_JWT_KEY
+  TIDB_PASSWORD:
+    file: ${YUNLAN_SECRETS_DIR:-./.runtime/compose-secrets}/TIDB_PASSWORD

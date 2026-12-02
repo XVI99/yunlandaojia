@@ -1,0 +1,116 @@
+server:
+  address: ${FULFILLMENT_BIND:127.0.0.1}
+  port: ${ORDERS_MANAGER_PORT:11504}
+spring:
+  main:
+    allow-bean-definition-overriding: true
+    allow-circular-references: true
+  autoconfigure:
+    exclude:
+      - com.jzo2o.mvc.config.FilterConfiguration
+      - com.jzo2o.mvc.config.JsonConfig
+      - com.jzo2o.mvc.config.MvcConfig
+      - com.jzo2o.mvc.config.AutoConfiguration
+      - com.jzo2o.orders.base.config.AutoImportConfiguration
+      - com.jzo2o.statemachine.config.StateConfiguration
+      - com.jzo2o.redis.config.RedisConfiguration
+      - com.jzo2o.redis.config.RedissonConfiguration
+      - com.jzo2o.redis.config.LockConfiguration
+      - com.jzo2o.redis.config.SpringCacheConfig
+      - com.jzo2o.redis.config.RedisQueueSyncConfiguration
+  config:
+    import: optional:file:${YUNLAN_LOCAL_CONFIG:.runtime/fulfillment-idea.properties}
+  application:
+    name: jzo2o-orders-manager
+  datasource:
+    username: ${COURSE_ORDERS_DB_USER:${app.orders-db-user}}
+    password: ${COURSE_ORDERS_DB_PASSWORD:${app.orders-db-password}}
+  sql:
+    init:
+      mode: never
+  jackson:
+    time-zone: Asia/Shanghai
+  redis:
+    host: ${INFRA_HOST:192.168.101.68}
+    port: ${REDIS_PORT:6380}
+    password: ${REDIS_PASSWORD}
+    database: 8
+    timeout: 2s
+  rabbitmq:
+    host: ${INFRA_HOST:192.168.101.68}
+    username: ${FULFILLMENT_MQ_USER}
+    password: ${FULFILLMENT_MQ_PASSWORD}
+    virtual-host: /yunlan-fulfillment
+    connection-timeout: 3s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        auto-startup: false
+        default-requeue-rejected: false
+        prefetch: 10
+        retry:
+          enabled: true
+          initial-interval: 500ms
+          multiplier: 2
+          max-attempts: 3
+management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+app:
+  customer-url: ${CUSTOMER_URL:http://127.0.0.1:11502}
+  history-url: ${HISTORY_URL:http://127.0.0.1:11508}
+  foundations-url: ${FOUNDATIONS_URL:http://127.0.0.1:11509}
+  remote-coupons: ${REMOTE_COUPONS:false}
+  market-key: ${MARKET_INTERNAL_KEY:}
+  runtime-role: manager
+  jobs:
+    scheduler: ${ORDER_JOB_SCHEDULER:local}
+    admin-addresses: ${ORDER_JOB_ADMIN_ADDRESSES:}
+    token: ${ORDER_JOB_TOKEN:}
+    address: ${ORDER_JOB_ADDRESS:}
+    port: ${ORDER_JOB_PORT:11526}
+    app-name: ${ORDER_JOB_APP_NAME:jzo2o-fulfillment}
+  trade-url: ${TRADE_URL:http://127.0.0.1:11505}
+  trade-key: ${TRADE_INTERNAL_KEY:}
+  trade-enterprise-id: ${TRADE_ENTERPRISE_ID:0}
+  course-customer-key: ${COURSE_CUSTOMER_JWT_KEY:}
+  course-operation-key: ${COURSE_OPERATION_JWT_KEY:}
+  order-sharding: ${ORDER_SHARDING:true}
+  client-key: ${FULFILLMENT_CLIENT_KEY}
+  admin-key: ${FULFILLMENT_ADMIN_KEY}
+  diagnostic-key: ${FULFILLMENT_DIAGNOSTIC_KEY}
+  faults-enabled: ${FAULTS_ENABLED:false}
+  claim-qps: ${COUPON_QPS:200}
+  max-attempts: 5
+  archive-url: ${TIDB_JDBC_URL:}
+  archive-user: ${TIDB_USER:}
+  archive-password: ${TIDB_PASSWORD:}
+
+logging:
+  level:
+    com.jzo2o: info
+    org.apache.shardingsphere: warn
+
+seata:
+  enabled: ${COUPON_SEATA_ENABLED:false}
+  application-id: ${spring.application.name}
+  tx-service-group: yunlan-coupon
+  enable-auto-data-source-proxy: false
+  registry:
+    type: file
+  config:
+    type: file
+  service:
+    vgroup-mapping:
+      yunlan-coupon: default
+    grouplist:
+      default: ${SEATA_SERVER:192.168.101.68:8091}
